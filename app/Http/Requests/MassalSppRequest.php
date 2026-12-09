@@ -63,6 +63,22 @@ class MassalSppRequest extends FormRequest
                     "Nominal pembayaran massal (Rp {$inputRp}) tidak boleh melebihi tarif standar SPP (Maksimal: Rp {$maxRp})."
                 );
             }
+
+            $kelasId = $this->input('kelas_id');
+            $siswaIds = $this->input('siswa_ids', []);
+            if ($kelasId && is_array($siswaIds) && ! empty($siswaIds)) {
+                $uniqueIds = array_unique(array_map('intval', $siswaIds));
+                $validCount = \App\Models\Siswa::where('kelas_id', $kelasId)
+                    ->whereIn('id', $uniqueIds)
+                    ->count();
+
+                if ($validCount !== count($uniqueIds)) {
+                    $validator->errors()->add(
+                        'siswa_ids',
+                        'Terdapat data santri yang bukan anggota kelas terpilih.'
+                    );
+                }
+            }
         });
     }
 }

@@ -6,10 +6,12 @@ use App\Http\Requests\StoreGuruRequest;
 use App\Http\Requests\UpdateGuruRequest;
 use App\Models\Kelas;
 use App\Models\User;
+use App\Support\InputSanitizer;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
 
@@ -23,7 +25,7 @@ class GuruController extends Controller
         $query = User::with(['roles', 'kelas'])->orderBy('name');
 
         if ($request->filled('q')) {
-            $keyword = trim($request->input('q'));
+            $keyword = InputSanitizer::escapeLike($request->input('q'));
             $query->where(function ($q) use ($keyword) {
                 $q->where('name', 'like', "%{$keyword}%")
                   ->orWhere('nip', 'like', "%{$keyword}%")
@@ -70,6 +72,14 @@ class GuruController extends Controller
             $user->kelas()->sync($validated['kelas_ids']);
         }
 
+        Log::info('Admin menambah pengguna baru.', [
+            'actor_id' => auth()->id(),
+            'target_user_id' => $user->id,
+            'target_nip' => $user->nip,
+            'roles' => $validated['roles'] ?? [],
+            'ip' => $request->ip(),
+        ]);
+
         return redirect()->route('master.guru.index')
             ->with('success', "Guru / Pengguna {$user->name} berhasil ditambahkan.");
     }
@@ -110,6 +120,15 @@ class GuruController extends Controller
         $guru->syncRoles($validated['roles'] ?? []);
         $guru->kelas()->sync($validated['kelas_ids'] ?? []);
 
+        Log::info('Admin memperbarui data/role pengguna.', [
+            'actor_id' => auth()->id(),
+            'target_user_id' => $guru->id,
+            'target_nip' => $guru->nip,
+            'roles' => $validated['roles'] ?? [],
+            'password_changed' => !empty($validated['password']),
+            'ip' => $request->ip(),
+        ]);
+
         return redirect()->route('master.guru.index')
             ->with('success', "Data {$guru->name} berhasil diperbarui.");
     }
@@ -141,8 +160,17 @@ class GuruController extends Controller
 
         try {
             $nama = $guru->name;
+            $targetId = $guru->id;
+            $targetNip = $guru->nip;
             $guru->kelas()->detach();
             $guru->delete();
+
+            Log::warning('Admin menghapus pengguna.', [
+                'actor_id' => auth()->id(),
+                'target_user_id' => $targetId,
+                'target_nip' => $targetNip,
+                'ip' => request()->ip(),
+            ]);
 
             return redirect()->route('master.guru.index')
                 ->with('success', "Data {$nama} berhasil dihapus.");

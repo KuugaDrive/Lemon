@@ -8,6 +8,7 @@ use App\Models\Iqro;
 use App\Models\Kelas;
 use App\Models\SetoranIqro;
 use App\Models\Siswa;
+use App\Support\InputSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -29,12 +30,12 @@ class SetoranIqroController extends Controller
             $query->where('siswa_id', $request->input('siswa_id'));
         }
 
-        if ($request->filled('dari_tanggal')) {
-            $query->whereDate('tanggal', '>=', $request->input('dari_tanggal'));
+        if ($dari = InputSanitizer::safeDate($request->input('dari_tanggal'))) {
+            $query->whereDate('tanggal', '>=', $dari);
         }
 
-        if ($request->filled('sampai_tanggal')) {
-            $query->whereDate('tanggal', '<=', $request->input('sampai_tanggal'));
+        if ($sampai = InputSanitizer::safeDate($request->input('sampai_tanggal'))) {
+            $query->whereDate('tanggal', '<=', $sampai);
         }
 
         if ($request->filled('nilai')) {
@@ -42,7 +43,7 @@ class SetoranIqroController extends Controller
         }
 
         if ($request->filled('q')) {
-            $term = $request->input('q');
+            $term = InputSanitizer::escapeLike($request->input('q'));
             $query->where(function ($q) use ($term) {
                 $q->whereHas('siswa', function ($sq) use ($term) {
                     $sq->where('nama_siswa', 'like', "%{$term}%")

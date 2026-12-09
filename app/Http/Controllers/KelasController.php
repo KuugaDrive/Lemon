@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreKelasRequest;
 use App\Http\Requests\UpdateKelasRequest;
 use App\Models\Kelas;
+use App\Support\InputSanitizer;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,9 +21,11 @@ class KelasController extends Controller
         $query = Kelas::with(['gurus'])->withCount('siswas')->orderBy('nama_kelas');
 
         if ($request->filled('q')) {
-            $keyword = trim($request->input('q'));
-            $query->where('nama_kelas', 'like', "%{$keyword}%")
+            $keyword = InputSanitizer::escapeLike($request->input('q'));
+            $query->where(function ($q) use ($keyword) {
+                $q->where('nama_kelas', 'like', "%{$keyword}%")
                   ->orWhere('keterangan', 'like', "%{$keyword}%");
+            });
         }
 
         $kelasList = $query->paginate(10)->withQueryString();

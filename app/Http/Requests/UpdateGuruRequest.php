@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator;
 
 class UpdateGuruRequest extends FormRequest
@@ -25,9 +26,9 @@ class UpdateGuruRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'jenis_kelamin' => ['nullable', 'in:L,P'],
             'email' => ['nullable', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($guruId)],
-            'alamat' => ['nullable', 'string'],
+            'alamat' => ['nullable', 'string', 'max:500'],
             'no_hp' => ['nullable', 'string', 'max:30'],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', 'string', Password::defaults()],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['required', 'string', 'in:admin,guru,kepsek'],
             'kelas_ids' => ['nullable', 'array'],

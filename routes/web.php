@@ -109,36 +109,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
-
-Route::get('/migrasi-lemon', function () {
-    if (request('key') !== 'lemon-migration-2026') {
-        abort(403, 'Akses Ditolak');
-    }
-    \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
-    $out1 = \Illuminate\Support\Facades\Artisan::output();
-    \Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'SuratSeeder', '--force' => true]);
-    $out2 = \Illuminate\Support\Facades\Artisan::output();
-    \Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'AlfabetLatinSeeder', '--force' => true]);
-    $out3 = \Illuminate\Support\Facades\Artisan::output();
-    \Illuminate\Support\Facades\Artisan::call('view:clear');
-    return response("<pre>MIGRASI:\n$out1\nSEEDER SURAT:\n$out2\nSEEDER ALFABET LATIN:\n$out3\nSELESAI!</pre>");
-});
-
-Route::get('/bersihkan-lemon', function () {
-    if (request('key') !== 'lemon-clean-2026') {
-        abort(403, 'Akses Ditolak');
-    }
-    $params = ['--force' => true];
-    if (request('keep_master') == '1') {
-        $params['--keep-master'] = true;
-    }
-    \Illuminate\Support\Facades\Artisan::call('lemon:bersihkan-data', $params);
-    $out = \Illuminate\Support\Facades\Artisan::output();
-    \Illuminate\Support\Facades\Artisan::call('view:clear');
-    \Illuminate\Support\Facades\Artisan::call('cache:clear');
-    return response("<pre>PEMBERSIHAN DATA:\n$out\nSELESAI!\nLogin admin: NIP: admin | Password: password</pre>");
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:10,1')->name('profile.destroy');
 });
 
 require __DIR__.'/auth.php';

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\InputSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -41,11 +42,18 @@ class Surat extends Model
             return $query;
         }
 
-        $term = trim($term);
-        return $query->where('nama_surat', 'like', "%{$term}%")
-                     ->orWhere('nomor', $term)
-                     ->orWhere('juz', $term)
-                     ->orWhere('ket', 'like', "%{$term}%");
+        $rawTerm = trim($term);
+        $escapedTerm = InputSanitizer::escapeLike($term);
+
+        return $query->where(function (Builder $q) use ($rawTerm, $escapedTerm) {
+            $q->where('nama_surat', 'like', "%{$escapedTerm}%")
+              ->orWhere('ket', 'like', "%{$escapedTerm}%");
+
+            if (is_numeric($rawTerm)) {
+                $q->orWhere('nomor', (int) $rawTerm)
+                  ->orWhere('juz', (int) $rawTerm);
+            }
+        });
     }
 
     public function scopeOrdered(Builder $query): Builder

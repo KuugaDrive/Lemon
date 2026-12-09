@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
 
 class StoreGuruRequest extends FormRequest
 {
@@ -19,9 +20,9 @@ class StoreGuruRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'jenis_kelamin' => ['nullable', 'in:L,P'],
             'email' => ['nullable', 'string', 'email', 'max:255', 'unique:users,email'],
-            'alamat' => ['nullable', 'string'],
+            'alamat' => ['nullable', 'string', 'max:500'],
             'no_hp' => ['nullable', 'string', 'max:30'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', Password::defaults()],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['required', 'string', 'in:admin,guru,kepsek'],
             'kelas_ids' => ['nullable', 'array'],

@@ -6,6 +6,7 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -28,8 +29,8 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nip' => ['required', 'string'],
-            'password' => ['required', 'string'],
+            'nip' => ['required', 'string', 'max:50'],
+            'password' => ['required', 'string', 'max:255'],
         ];
     }
 
@@ -43,7 +44,13 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('nip', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->throttleKey(), 60);
+            RateLimiter::hit($this->ipThrottleKey(), 60);
+
+            Log::warning('Login gagal.', [
+                'nip' => (string) $this->input('nip'),
+                'ip' => $this->ip(),
+            ]);
 
             throw ValidationException::withMessages([
                 'nip' => trans('auth.failed'),
@@ -60,13 +67,23 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $nipLimited = RateLimiter::tooManyAttempts($this->throttleKey(), 5);
+        $ipLimited = RateLimiter::tooManyAttempts($this->ipThrottleKey(), 15);
+
+        if (! $nipLimited && ! $ipLimited) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        $key = $nipLimited ? $this->throttleKey() : $this->ipThrottleKey();
+        $seconds = RateLimiter::availableIn($key);
+
+        Log::warning('Login diblokir sementara (rate limit).', [
+            'nip' => (string) $this->input('nip'),
+            'ip' => $this->ip(),
+            'retry_after_seconds' => $seconds,
+        ]);
 
         throw ValidationException::withMessages([
             'nip' => trans('auth.throttle', [
@@ -82,5 +99,13 @@ class LoginRequest extends FormRequest
     public function throttleKey(): string
     {
         return Str::transliterate(Str::lower($this->string('nip')).'|'.$this->ip());
+    }
+
+    /**
+     * Get the IP-level rate limiting throttle key to mitigate credential stuffing.
+     */
+    public function ipThrottleKey(): string
+    {
+        return 'login-ip|'.$this->ip();
     }
 }

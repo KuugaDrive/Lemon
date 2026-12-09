@@ -93,8 +93,6 @@ return [
         'allowed_protocols' => [
             'data://' => ['rules' => []],
             'file://' => ['rules' => []],
-            'http://' => ['rules' => []],
-            'https://' => ['rules' => []],
         ],
 
         /**
@@ -245,7 +243,7 @@ return [
          *
          * @var bool
          */
-        'enable_javascript' => true,
+        'enable_javascript' => false,
 
         /**
          * Enable remote file access

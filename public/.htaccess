@@ -3,6 +3,16 @@
         Options -MultiViews -Indexes
     </IfModule>
 
+    # Block access to hidden dotfiles (except .well-known)
+    <FilesMatch "^\.(?!well-known)">
+        Require all denied
+    </FilesMatch>
+
+    # Block access to sensitive backup/archive files
+    <FilesMatch "\.(env|log|sql|sqlite|zip|rar|bak|git)$">
+        Require all denied
+    </FilesMatch>
+
     RewriteEngine On
 
     # Handle Authorization Header

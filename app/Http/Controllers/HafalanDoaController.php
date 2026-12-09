@@ -8,6 +8,7 @@ use App\Models\Doa;
 use App\Models\HafalanDoa;
 use App\Models\Kelas;
 use App\Models\Siswa;
+use App\Support\InputSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -29,12 +30,12 @@ class HafalanDoaController extends Controller
             $query->where('siswa_id', $request->input('siswa_id'));
         }
 
-        if ($request->filled('dari_tanggal')) {
-            $query->whereDate('tgl_pengujian', '>=', $request->input('dari_tanggal'));
+        if ($dari = InputSanitizer::safeDate($request->input('dari_tanggal'))) {
+            $query->whereDate('tgl_pengujian', '>=', $dari);
         }
 
-        if ($request->filled('sampai_tanggal')) {
-            $query->whereDate('tgl_pengujian', '<=', $request->input('sampai_tanggal'));
+        if ($sampai = InputSanitizer::safeDate($request->input('sampai_tanggal'))) {
+            $query->whereDate('tgl_pengujian', '<=', $sampai);
         }
 
         if ($request->filled('nilai')) {
@@ -42,7 +43,7 @@ class HafalanDoaController extends Controller
         }
 
         if ($request->filled('q')) {
-            $term = $request->input('q');
+            $term = InputSanitizer::escapeLike($request->input('q'));
             $query->where(function ($q) use ($term) {
                 $q->whereHas('siswa', function ($sq) use ($term) {
                     $sq->where('nama_siswa', 'like', "%{$term}%")

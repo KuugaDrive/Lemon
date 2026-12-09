@@ -8,6 +8,7 @@ use App\Models\Kelas;
 use App\Models\Presensi;
 use App\Models\Siswa;
 use App\Services\PresensiRekap;
+use App\Support\InputSanitizer;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class PresensiController extends Controller
         $kelasList = Kelas::visibleTo($user)->orderBy('nama_kelas')->get();
 
         $selectedKelasId = $request->input('kelas_id') ?: $kelasList->first()?->id;
-        $tanggal = $request->input('tanggal') ?: now()->toDateString();
+        $tanggal = InputSanitizer::safeDate($request->input('tanggal'), now()->toDateString());
 
         $selectedKelas = null;
         $siswas = collect();
@@ -148,8 +149,8 @@ class PresensiController extends Controller
         $kelasList = Kelas::visibleTo($user)->orderBy('nama_kelas')->get();
 
         $selectedKelasId = $request->input('kelas_id') ?: $kelasList->first()?->id;
-        $bulan = (int) ($request->input('bulan') ?: now()->month);
-        $tahun = (int) ($request->input('tahun') ?: now()->year);
+        $bulan = InputSanitizer::clampMonth($request->input('bulan'));
+        $tahun = InputSanitizer::clampYear($request->input('tahun'));
 
         $selectedKelas = null;
         $rekapData = collect();
@@ -188,8 +189,8 @@ class PresensiController extends Controller
             abort(403, 'Anda tidak memiliki akses ke data presensi santri ini.');
         }
 
-        $bulan = (int) ($request->input('bulan') ?: now()->month);
-        $tahun = (int) ($request->input('tahun') ?: now()->year);
+        $bulan = InputSanitizer::clampMonth($request->input('bulan'));
+        $tahun = InputSanitizer::clampYear($request->input('tahun'));
 
         $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->toDateString();
         $endDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();

@@ -11,10 +11,12 @@ use App\Models\PembayaranSpp;
 use App\Models\Pengaturan;
 use App\Models\Siswa;
 use App\Services\SppService;
+use App\Support\InputSanitizer;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class SppController extends Controller
@@ -38,7 +40,7 @@ class SppController extends Controller
         }
 
         if ($request->filled('q')) {
-            $term = $request->input('q');
+            $term = InputSanitizer::escapeLike($request->input('q'));
             $query->whereHas('siswa', function ($sq) use ($term) {
                 $sq->where('nama_siswa', 'like', "%{$term}%")
                    ->orWhere('nis', 'like', "%{$term}%");
@@ -61,14 +63,14 @@ class SppController extends Controller
         $siswas = Siswa::with('kelas')->orderBy('nama_siswa')->get();
 
         $selectedSiswaId = $request->input('siswa_id');
-        $selectedBulan = (int) ($request->input('bulan') ?: now()->month);
-        $selectedTahun = (int) ($request->input('tahun') ?: now()->year);
+        $selectedBulan = InputSanitizer::clampMonth($request->input('bulan'));
+        $selectedTahun = InputSanitizer::clampYear($request->input('tahun'));
         $defaultNominal = (int) Pengaturan::get('spp_nominal_default', 150000);
 
         $nominalToPay = $defaultNominal;
         $tagihanInfo = null;
 
-        if ($selectedSiswaId) {
+        if ($selectedSiswaId && Siswa::whereKey((int) $selectedSiswaId)->exists()) {
             $tagihanInfo = SppService::getTagihanSiswa((int) $selectedSiswaId, $selectedBulan, $selectedTahun);
             if ($request->filled('nominal')) {
                 $nominalToPay = (int) $request->input('nominal');
@@ -97,10 +99,10 @@ class SppController extends Controller
     public function cekTagihan(Request $request): \Illuminate\Http\JsonResponse
     {
         $siswaId = (int) $request->input('siswa_id');
-        $bulan = (int) ($request->input('bulan') ?: now()->month);
-        $tahun = (int) ($request->input('tahun') ?: now()->year);
+        $bulan = InputSanitizer::clampMonth($request->input('bulan'));
+        $tahun = InputSanitizer::clampYear($request->input('tahun'));
 
-        if (! $siswaId) {
+        if (! $siswaId || ! Siswa::whereKey($siswaId)->exists()) {
             $defaultNominal = (int) Pengaturan::get('spp_nominal_default', 150000);
             return response()->json([
                 'default_nominal' => $defaultNominal,
@@ -124,6 +126,15 @@ class SppController extends Controller
         $data['dicatat_oleh'] = auth()->id();
 
         $pembayaran = PembayaranSpp::create($data);
+
+        Log::info('Transaksi SPP dicatat.', [
+            'actor_id' => auth()->id(),
+            'pembayaran_id' => $pembayaran->id,
+            'siswa_id' => $pembayaran->siswa_id,
+            'nominal' => $pembayaran->nominal,
+            'periode' => "{$pembayaran->bulan}-{$pembayaran->tahun}",
+            'ip' => $request->ip(),
+        ]);
 
         return redirect()->route('spp.index')
             ->with('success', "Pembayaran SPP {$pembayaran->siswa->nama_siswa} periode {$pembayaran->periode_label} berhasil dicatat.")
@@ -149,8 +160,8 @@ class SppController extends Controller
     {
         $kelasList = Kelas::orderBy('nama_kelas')->get();
         $selectedKelasId = $request->input('kelas_id') ?: $kelasList->first()?->id;
-        $bulan = (int) ($request->input('bulan') ?: now()->month);
-        $tahun = (int) ($request->input('tahun') ?: now()->year);
+        $bulan = InputSanitizer::clampMonth($request->input('bulan'));
+        $tahun = InputSanitizer::clampYear($request->input('tahun'));
         $defaultNominal = (int) Pengaturan::get('spp_nominal_default', 150000);
 
         $selectedKelas = null;
@@ -234,6 +245,14 @@ class SppController extends Controller
     {
         $spp->update($request->validated());
 
+        Log::info('Transaksi SPP diperbarui.', [
+            'actor_id' => auth()->id(),
+            'pembayaran_id' => $spp->id,
+            'siswa_id' => $spp->siswa_id,
+            'nominal' => $spp->nominal,
+            'ip' => $request->ip(),
+        ]);
+
         return redirect()->route('spp.index')
             ->with('success', "Catatan SPP {$spp->siswa->nama_siswa} berhasil diperbarui.");
     }
@@ -242,8 +261,19 @@ class SppController extends Controller
     {
         $nama = $spp->siswa->nama_siswa;
         $periode = $spp->periode_label;
+        $sppId = $spp->id;
+        $siswaId = $spp->siswa_id;
+        $nominal = $spp->nominal;
 
         $spp->delete();
+
+        Log::warning('Transaksi SPP dihapus.', [
+            'actor_id' => auth()->id(),
+            'pembayaran_id' => $sppId,
+            'siswa_id' => $siswaId,
+            'nominal' => $nominal,
+            'ip' => request()->ip(),
+        ]);
 
         return redirect()->route('spp.index')
             ->with('success', "Catatan pembayaran SPP {$nama} periode {$periode} berhasil dihapus.");
@@ -253,8 +283,8 @@ class SppController extends Controller
     {
         $kelasList = Kelas::orderBy('nama_kelas')->get();
         $selectedKelasId = $request->filled('kelas_id') ? (int) $request->input('kelas_id') : null;
-        $bulan = (int) ($request->input('bulan') ?: now()->month);
-        $tahun = (int) ($request->input('tahun') ?: now()->year);
+        $bulan = InputSanitizer::clampMonth($request->input('bulan'));
+        $tahun = InputSanitizer::clampYear($request->input('tahun'));
 
         $tunggakanData = SppService::tunggakan($bulan, $tahun, $selectedKelasId);
 
@@ -287,8 +317,8 @@ class SppController extends Controller
      */
     public function suratTunggakan(Request $request, Siswa $siswa): \Illuminate\Http\Response
     {
-        $bulan = (int) ($request->input('bulan') ?: now()->month);
-        $tahun = (int) ($request->input('tahun') ?: now()->year);
+        $bulan = InputSanitizer::clampMonth($request->input('bulan'));
+        $tahun = InputSanitizer::clampYear($request->input('tahun'));
 
         $siswa->load(['kelas.gurus']);
 
@@ -397,6 +427,13 @@ class SppController extends Controller
 
         Pengaturan::set('spp_nominal_default', $validated['spp_nominal_default']);
         Pengaturan::set('spp_jatuh_tempo_hari', $validated['spp_jatuh_tempo_hari']);
+
+        Log::info('Pengaturan SPP diperbarui.', [
+            'actor_id' => auth()->id(),
+            'spp_nominal_default' => $validated['spp_nominal_default'],
+            'spp_jatuh_tempo_hari' => $validated['spp_jatuh_tempo_hari'],
+            'ip' => $request->ip(),
+        ]);
 
         return redirect()->route('spp.pengaturan')
             ->with('success', 'Pengaturan default SPP berhasil disimpan.');

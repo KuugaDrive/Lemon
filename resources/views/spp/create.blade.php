@@ -229,15 +229,36 @@
                                                'bg-sky-50', 'border-sky-200', 'text-sky-800',
                                                'bg-amber-50', 'border-amber-200', 'text-amber-800');
 
+                    const renderDesc = (segments) => {
+                        descEl.textContent = '';
+                        segments.forEach(([text, isBold]) => {
+                            if (isBold) {
+                                const strong = document.createElement('strong');
+                                strong.textContent = text;
+                                descEl.appendChild(strong);
+                            } else {
+                                descEl.appendChild(document.createTextNode(text));
+                            }
+                        });
+                    };
+
                     if (data.is_lunas) {
                         container.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
                         titleEl.innerText = 'Status: SUDAH LUNAS';
-                        descEl.innerHTML = `Santri ini sudah melunasi SPP untuk periode yang dipilih (Total terbayar: <strong>${data.rupiah_terbayar}</strong>).`;
+                        renderDesc([
+                            ['Santri ini sudah melunasi SPP untuk periode yang dipilih (Total terbayar: ', false],
+                            [data.rupiah_terbayar, true],
+                            [').', false],
+                        ]);
                         btnSisa.style.display = 'none';
                     } else if (data.total_terbayar > 0) {
                         container.classList.add('bg-sky-50', 'border-sky-200', 'text-sky-800');
                         titleEl.innerText = 'Status: KURANG BAYAR';
-                        descEl.innerHTML = `Santri telah membayar ${data.rupiah_terbayar}. <strong>Sisa kekurangan yang harus dibayar: ${data.rupiah_sisa}</strong> (Tarif standar: ${data.rupiah_default}).`;
+                        renderDesc([
+                            ['Santri telah membayar ' + data.rupiah_terbayar + '. ', false],
+                            ['Sisa kekurangan yang harus dibayar: ' + data.rupiah_sisa, true],
+                            [' (Tarif standar: ' + data.rupiah_default + ').', false],
+                        ]);
                         
                         btnSisa.style.display = 'inline-flex';
                         labelSisa.innerText = data.rupiah_sisa;
@@ -245,7 +266,11 @@
                     } else {
                         container.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
                         titleEl.innerText = 'Status: BELUM BAYAR';
-                        descEl.innerHTML = `Santri belum melakukan pembayaran untuk periode ini. Tarif SPP standar: <strong>${data.rupiah_default}</strong>.`;
+                        renderDesc([
+                            ['Santri belum melakukan pembayaran untuk periode ini. Tarif SPP standar: ', false],
+                            [data.rupiah_default, true],
+                            ['.', false],
+                        ]);
                         
                         btnSisa.style.display = 'none';
                         setNominalValue(data.default_nominal);

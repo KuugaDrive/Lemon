@@ -6,6 +6,7 @@ use App\Http\Requests\StoreSiswaRequest;
 use App\Http\Requests\UpdateSiswaRequest;
 use App\Models\Kelas;
 use App\Models\Siswa;
+use App\Support\InputSanitizer;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class SiswaController extends Controller
         }
 
         if ($request->filled('q')) {
-            $keyword = trim($request->input('q'));
+            $keyword = InputSanitizer::escapeLike($request->input('q'));
             $query->where(function ($q) use ($keyword) {
                 $q->where('nama_siswa', 'like', "%{$keyword}%")
                   ->orWhere('nis', 'like', "%{$keyword}%")

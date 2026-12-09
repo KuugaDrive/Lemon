@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\InputSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,11 +27,14 @@ class Hadist extends Model
             return $query;
         }
 
-        $term = trim($term);
-        return $query->where('nama_hadist', 'like', "%{$term}%")
-                     ->orWhere('baca_latin', 'like', "%{$term}%")
-                     ->orWhere('artinya', 'like', "%{$term}%")
-                     ->orWhere('ket', 'like', "%{$term}%");
+        $term = InputSanitizer::escapeLike($term);
+
+        return $query->where(function (Builder $q) use ($term) {
+            $q->where('nama_hadist', 'like', "%{$term}%")
+              ->orWhere('baca_latin', 'like', "%{$term}%")
+              ->orWhere('artinya', 'like', "%{$term}%")
+              ->orWhere('ket', 'like', "%{$term}%");
+        });
     }
 
     public function scopeOrdered(Builder $query): Builder
